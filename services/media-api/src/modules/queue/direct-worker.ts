@@ -58,7 +58,7 @@ function transcodeToH264(
     const ffmpegBin = resolveFfmpegBinary();
     const proc = spawn(ffmpegBin, [
       '-i', inputPath,
-      '-c:v', 'libx264', '-crf', '17', '-preset', 'faster',
+      '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast',
       '-c:a', 'copy',
       '-movflags', '+faststart',
       '-y', outputPath,
@@ -81,12 +81,34 @@ function transcodeToH264(
       }
     });
 
-    proc.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exit ${code}`))));
+    let timedOut = false;
+    killAfter(proc, TRANSCODE_TIMEOUT_MS, () => { timedOut = true; });
+    proc.on('close', (code) => {
+      if (timedOut) reject(new TimeLimitError('Converting the video took too long and was stopped. Try a lower quality.'));
+      else if (code === 0) resolve();
+      else reject(new Error(`ffmpeg exit ${code}`));
+    });
     proc.on('error', reject);
   });
 }
 
 const MAX_ATTEMPTS = 3;
+
+// One job runs at a time, so a stuck yt-dlp or ffmpeg would hold up every
+// download behind it. Each run gets a time limit (minutes, from the env).
+const DOWNLOAD_TIMEOUT_MS = (Number(process.env.DOWNLOAD_TIMEOUT_MINUTES) || 30) * 60_000;
+const TRANSCODE_TIMEOUT_MS = (Number(process.env.TRANSCODE_TIMEOUT_MINUTES) || 30) * 60_000;
+
+/** Raised when a run passes its time limit; such a job is not retried. */
+class TimeLimitError extends Error {}
+
+function killAfter(proc: ReturnType<typeof spawn>, ms: number, onTimeout: () => void) {
+  const timer = setTimeout(() => {
+    onTimeout();
+    proc.kill('SIGKILL');
+  }, ms);
+  proc.on('close', () => clearTimeout(timer));
+}
 let running = false;
 
 // Track per-job attempt counts in memory
@@ -218,7 +240,7 @@ async function runJob(jobId: string, sourceUrl: string, qualityId: string, audio
 
     args.push(
       '-f', `bestvideo[height<=${h}]+bestaudio/best[height<=${h}]/best`,
-      '--format-sort', 'height,br',
+      '--format-sort', 'height,vcodec:h264,br',
       '--merge-output-format', 'mp4'
     );
   }
@@ -237,8 +259,22 @@ async function runJob(jobId: string, sourceUrl: string, qualityId: string, audio
     const binary = resolveYtDlpBinary();
     const proc = spawn(binary, args, { env: { ...process.env, PYTHONUNBUFFERED: '1' } });
 
+    let timedOut = false;
+    killAfter(proc, DOWNLOAD_TIMEOUT_MS, () => { timedOut = true; });
+    let postProcessing = false;
+
     proc.stdout.on('data', async (chunk: Buffer) => {
       for (const line of chunk.toString().split('\n')) {
+        // Merging, audio extraction and tagging come after the download reaches 100%.
+        if (!postProcessing && /^\[(Merger|ExtractAudio|EmbedThumbnail|Metadata|FixupM3u8|VideoConvertor)\]/.test(line)) {
+          postProcessing = true;
+          try {
+            await prisma.downloadJob.update({ where: { id: jobId }, data: { status: 'processing', progress: 99 } });
+            emitJobUpdate({ id: jobId, status: 'processing', progress: 99, speed: null, eta: null, error: null });
+          } catch { /* ignore */ }
+          continue;
+        }
+        if (postProcessing) continue;
         const progress = parseProgress(line);
         if (progress !== null) {
           const speed = parseSpeed(line);
@@ -261,7 +297,9 @@ async function runJob(jobId: string, sourceUrl: string, qualityId: string, audio
       process.stderr.write(`[direct-worker] ${text}`);
     });
     proc.on('close', (code) => {
-      if (code === 0) {
+      if (timedOut) {
+        reject(new TimeLimitError('The download took too long and was stopped. Try a lower quality or a shorter video.'));
+      } else if (code === 0) {
         resolve();
       } else {
         const errorDetail = stderrLines.join('').trim().split('\n').filter(Boolean).slice(-3).join(' ') || `Exit code ${code}`;
@@ -401,7 +439,7 @@ async function processNext() {
     const e = err as Error;
     console.error(`[direct-worker] ✗ Job ${job.id} attempt ${jobAttempts}/${MAX_ATTEMPTS}:`, e.message);
 
-    if (jobAttempts < MAX_ATTEMPTS) {
+    if (jobAttempts < MAX_ATTEMPTS && !(err instanceof TimeLimitError)) {
       // Requeue with exponential backoff delay
       const delay = Math.pow(2, jobAttempts) * 3000;
       console.log(`[direct-worker] Retrying job ${job.id} in ${delay / 1000}s`);
