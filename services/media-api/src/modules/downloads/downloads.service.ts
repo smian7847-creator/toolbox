@@ -43,7 +43,7 @@ export interface YtDlpInfo {
   }>;
 }
 
-import { resolveYtDlpBinary } from '../../lib/binary';
+import { resolveYtDlpBinary, youtubeExtractorArgs } from '../../lib/binary';
 
 function isPlaylistUrl(url: string): boolean {
   return /[?&]list=|(?:playlist|album|sets)\//i.test(url);
@@ -78,7 +78,7 @@ export const downloadsService = {
     // TVHTML5_SIMPLY_EMBEDDED_PLAYER and Android VR are immune to YouTube's "Sign in to confirm you're not a bot" challenge
     const antiBlockFlags = [
       '--remote-components', 'ejs:github',
-      '--extractor-args', 'youtube:player_client=default,-tv;formats=missing_pot',
+      '--extractor-args', youtubeExtractorArgs(),
       '--no-check-certificates',
       '--geo-bypass',
     ];

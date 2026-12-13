@@ -127,3 +127,14 @@ export function resolveFfprobeBinary(): string {
   cachedFfprobeBinary = 'ffprobe';
   return cachedFfprobeBinary;
 }
+
+/**
+ * yt-dlp's --extractor-args value for YouTube. "mweb" is the client that the
+ * PO-token helper (bgutil, on 127.0.0.1:4416) makes tokens for; data-centre
+ * servers need it when YouTube asks them to sign in. YT_PLAYER_CLIENTS
+ * changes the client list without a rebuild.
+ */
+export function youtubeExtractorArgs(): string {
+  const clients = (process.env.YT_PLAYER_CLIENTS || 'default,-tv,mweb').replace(/[^a-z0-9_,-]/gi, '');
+  return `youtube:player_client=${clients};formats=missing_pot`;
+}

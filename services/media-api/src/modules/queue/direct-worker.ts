@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import { prisma } from '../../lib/prisma';
 import { emitJobUpdate } from '../../lib/event-bus';
 import { getStorage } from '../../lib/storage';
-import { resolveYtDlpBinary, resolveFfmpegBinary, resolveFfprobeBinary } from '../../lib/binary';
+import { resolveYtDlpBinary, resolveFfmpegBinary, resolveFfprobeBinary, youtubeExtractorArgs } from '../../lib/binary';
 
 const DOWNLOAD_DIR = process.env.DOWNLOAD_DIR ?? path.join(process.cwd(), 'downloads');
 if (!fs.existsSync(DOWNLOAD_DIR)) fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
@@ -159,7 +159,7 @@ async function runJob(jobId: string, sourceUrl: string, qualityId: string, audio
     '--newline',
     '--js-runtimes', 'node',
     '--remote-components', 'ejs:github',
-    '--extractor-args', 'youtube:player_client=default,-tv;formats=missing_pot',
+    '--extractor-args', youtubeExtractorArgs(),
     '--no-check-certificates',
     '--geo-bypass',
   ];
