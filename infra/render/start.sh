@@ -43,6 +43,20 @@ export DATA_DIR
 mkdir -p "$DATA_DIR/docs-uploads" "$DATA_DIR/media-downloads"
 chown -R app:app "$DATA_DIR"
 
+# YouTube cookies for the media downloader, so YouTube does not block it as a bot.
+# Either upload a Render Secret File named cookies.txt, or set COOKIES_B64 to the
+# file in base64. Secret files belong to root, and the media API runs as "app",
+# so the file is handed over as COOKIES_B64, which the API reads first.
+if [ -z "${COOKIES_B64:-}" ] && [ -r /etc/secrets/cookies.txt ]; then
+  COOKIES_B64="$(base64 -w0 /etc/secrets/cookies.txt)"
+  export COOKIES_B64
+  echo "YouTube cookies: using the secret file cookies.txt"
+elif [ -n "${COOKIES_B64:-}" ]; then
+  echo "YouTube cookies: using COOKIES_B64"
+else
+  echo "YouTube cookies: none set (YouTube may ask downloads to sign in)"
+fi
+
 # Fill in the port nginx listens on, leaving nginx's own $variables alone.
 envsubst '${PORT}' < /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf
 

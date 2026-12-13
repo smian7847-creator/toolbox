@@ -51,6 +51,23 @@ Render also gives you, from `render.yaml`:
    Deploy latest commit**, so the pages are rebuilt with the new address.
 3. In Google Search Console, add the domain and submit `https://your-domain/sitemap.xml`.
 
+## YouTube cookies (media downloader)
+
+YouTube often blocks server downloads as bots unless the downloader sends the
+cookies of a signed-in YouTube account. Give them in one of two ways:
+
+- **Secret File (easiest):** in the service's **Environment** tab, under
+  **Secret Files**, add a file named exactly `cookies.txt` and paste the whole
+  cookies file (Netscape format, from a browser extension such as
+  "Get cookies.txt LOCALLY").
+- **Environment variable:** set `COOKIES_B64` to the same file in base64.
+
+Save, then deploy again. At start-up the log says which one is used:
+`YouTube cookies: using the secret file cookies.txt`.
+Use a spare Google account, not your main one: the cookies give full access to it,
+and YouTube may end the session if it sees heavy use. When downloads start failing
+with "Sign in to confirm you're not a bot", export fresh cookies and replace the file.
+
 ## Logs and restarts
 
 All parts log to the service's **Logs** tab, each line tagged by the program.

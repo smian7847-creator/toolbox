@@ -149,7 +149,14 @@ async function runJob(jobId: string, sourceUrl: string, qualityId: string, audio
   const renderSecretCookies = '/etc/secrets/cookies.txt';
   const customCookiesPath = process.env.COOKIES_PATH;
 
-  if (fs.existsSync(renderSecretCookies)) {
+  // COOKIES_B64 comes first, as in downloads.service.ts: the all-in-one Render image
+  // passes the secret file through it, because the API cannot read /etc/secrets.
+  if (process.env.COOKIES_B64) {
+    try {
+      fs.writeFileSync(writableCookiesPath, Buffer.from(process.env.COOKIES_B64, 'base64').toString('utf-8'));
+      args.push('--cookies', writableCookiesPath);
+    } catch { /* ignore */ }
+  } else if (fs.existsSync(renderSecretCookies)) {
     try {
       fs.copyFileSync(renderSecretCookies, writableCookiesPath);
       args.push('--cookies', writableCookiesPath);
@@ -163,11 +170,6 @@ async function runJob(jobId: string, sourceUrl: string, qualityId: string, audio
     } catch {
       args.push('--cookies', customCookiesPath);
     }
-  } else if (process.env.COOKIES_B64) {
-    try {
-      fs.writeFileSync(writableCookiesPath, Buffer.from(process.env.COOKIES_B64, 'base64').toString('utf-8'));
-      args.push('--cookies', writableCookiesPath);
-    } catch { /* ignore */ }
   } else if (fs.existsSync(writableCookiesPath)) {
     args.push('--cookies', writableCookiesPath);
   }
