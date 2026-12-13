@@ -75,8 +75,23 @@ COPY services/media-api/prisma ./prisma
 COPY services/media-api/src ./src
 RUN npx prisma generate && npm run build && npm prune --omit=dev
 
+# ── YouTube PO-token helper (bgutil) ─────────────────────────────────────────
+# YouTube blocks data-centre servers unless each request carries a "PO token",
+# as a browser's would. This small server makes them; the yt-dlp plugin of the
+# same version (installed below) asks it on 127.0.0.1:4416.
+FROM ${NODE_IMAGE} AS pot-server
+ARG BGUTIL_VERSION=2.0.2
+WORKDIR /src
+ADD https://github.com/Brainicism/bgutil-ytdlp-pot-provider/archive/refs/tags/${BGUTIL_VERSION}.tar.gz /tmp/bgutil.tar.gz
+RUN tar -xzf /tmp/bgutil.tar.gz --strip-components=1 \
+    && cd server \
+    && npm ci --no-audit --no-fund \
+    && npx tsc \
+    && npm prune --omit=dev
+
 # ── Runtime ──────────────────────────────────────────────────────────────────
 FROM python:3.12-slim-bookworm
+ARG BGUTIL_VERSION=2.0.2
 
 # PDF, OCR and office conversion (docs API), ffmpeg (media API), nginx and supervisord
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -97,7 +112,9 @@ COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
 # yt-dlp in its own environment so its packages never clash with the docs API
 RUN python -m venv /opt/yt-dlp \
     && /opt/yt-dlp/bin/pip install --no-cache-dir --upgrade "yt-dlp[default]" yt-dlp-ejs \
+         "bgutil-ytdlp-pot-provider==${BGUTIL_VERSION}" \
     && ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp
+COPY --from=pot-server /src/server /opt/bgutil-pot
 
 # Docs API (FastAPI + Celery)
 WORKDIR /srv/docs-api
