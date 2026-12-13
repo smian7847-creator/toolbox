@@ -26,6 +26,9 @@ export const metadata: Metadata = {
     title: "ToolBox: free PDF tools, video downloader and QR code generator",
     description: SITE_DESCRIPTION,
   },
+  // Google Search Console ownership check for https://toolbox-7wpp.onrender.com/.
+  // Public by design; keep it so the property stays verified.
+  verification: { google: "gdpPpgheE45BfQiCgi5a7urQHg1ozJJLDVSIz4npxKU" },
 };
 
 /** Who runs the site and what it offers, for search and answer engines. */
