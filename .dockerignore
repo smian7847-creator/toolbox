@@ -1,0 +1,26 @@
+# Used by Dockerfile.render, which builds from the repository root.
+# (docker-compose builds each app from its own folder with its own .dockerignore.)
+.git
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/__pycache__
+**/*.pyc
+**/.venv
+**/venv
+**/.pytest_cache
+**/*.tsbuildinfo
+**/*.log
+
+# Secrets and local data never go into the image
+**/.env
+**/.env.local
+**/.env.*.local
+services/docs-api/uploads
+services/docs-api/*.db
+services/media-api/prisma/*.db
+services/media-api/downloads
+
+# Not part of the site
+docmind-video

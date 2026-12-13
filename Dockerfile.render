@@ -1,0 +1,131 @@
+# syntax=docker/dockerfile:1
+#
+# The whole ToolBox site in one image, for a single Render web service:
+# hub, Docs, Media and QR front ends, the docs API with its Celery worker,
+# the media API and nginx in front, all kept running by supervisord.
+# Postgres and Redis come from Render (see render.yaml).
+#
+# PUBLIC_URL is the public https address of the site. Render passes service
+# environment variables in as build arguments, so set it before building:
+# canonical links and sitemaps are written into the pages at build time.
+
+ARG NODE_IMAGE=node:22-bookworm-slim
+
+# ── Front ends (Next.js standalone builds) ───────────────────────────────────
+FROM ${NODE_IMAGE} AS hub
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY apps/hub/package.json ./
+RUN npm install --no-audit --no-fund
+COPY apps/hub/ ./
+ARG PUBLIC_URL=http://localhost
+ENV NEXT_PUBLIC_SITE_URL=$PUBLIC_URL
+RUN npm run build
+
+FROM ${NODE_IMAGE} AS docs
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY apps/docs/package.json apps/docs/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY apps/docs/ ./
+ARG PUBLIC_URL=http://localhost
+# The API runs next to the front end inside the same container.
+ENV NEXT_PUBLIC_SITE_URL=$PUBLIC_URL \
+    BACKEND_PROXY_URL=http://127.0.0.1:8000
+RUN npm run build
+
+FROM ${NODE_IMAGE} AS media
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY apps/media/package.json apps/media/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY apps/media/ ./
+ARG PUBLIC_URL=http://localhost
+ENV NEXT_PUBLIC_SITE_URL=$PUBLIC_URL \
+    NEXT_PUBLIC_API_URL=/media \
+    BACKEND_URL=http://127.0.0.1:4000
+RUN npm run build
+
+FROM ${NODE_IMAGE} AS qr
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY apps/qr/package.json apps/qr/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY apps/qr/ ./
+ARG PUBLIC_URL=http://localhost
+ENV NEXT_PUBLIC_APP_URL=$PUBLIC_URL/qr
+RUN npm run build
+
+# ── Media API (Fastify + Prisma) ─────────────────────────────────────────────
+FROM ${NODE_IMAGE} AS media-api
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+COPY services/media-api/package.json services/media-api/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY services/media-api/tsconfig.json ./
+COPY services/media-api/prisma ./prisma
+COPY services/media-api/src ./src
+RUN npx prisma generate && npm run build && npm prune --omit=dev
+
+# ── Runtime ──────────────────────────────────────────────────────────────────
+FROM python:3.12-slim-bookworm
+
+# PDF, OCR and office conversion (docs API), ffmpeg (media API), nginx and supervisord
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ghostscript qpdf poppler-utils \
+      tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara \
+      libreoffice libreoffice-writer \
+      libmagic1 fonts-liberation fonts-dejavu \
+      gcc g++ libpq-dev libffi-dev \
+      ffmpeg openssl curl ca-certificates \
+      nginx supervisor gettext-base \
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -f /etc/nginx/sites-enabled/default
+
+# Node.js for the front ends and the media API; deno helps yt-dlp with sites that need it
+COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+
+# yt-dlp in its own environment so its packages never clash with the docs API
+RUN python -m venv /opt/yt-dlp \
+    && /opt/yt-dlp/bin/pip install --no-cache-dir --upgrade "yt-dlp[default]" yt-dlp-ejs \
+    && ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp
+
+# Docs API (FastAPI + Celery)
+WORKDIR /srv/docs-api
+COPY services/docs-api/requirements.txt ./
+RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt
+# Everything runs as this user, except nginx's master process and supervisord
+RUN useradd --system --create-home --home-dir /home/app app
+
+COPY --chown=app:app services/docs-api/ ./
+
+# Built front ends and media API
+COPY --chown=app:app --from=hub /app/.next/standalone /srv/hub
+COPY --chown=app:app --from=hub /app/.next/static /srv/hub/.next/static
+COPY --chown=app:app --from=docs /app/.next/standalone /srv/docs
+COPY --chown=app:app --from=docs /app/.next/static /srv/docs/.next/static
+COPY --chown=app:app --from=docs /app/public /srv/docs/public
+COPY --chown=app:app --from=media /app/.next/standalone /srv/media
+COPY --chown=app:app --from=media /app/.next/static /srv/media/.next/static
+COPY --chown=app:app --from=media /app/public /srv/media/public
+COPY --chown=app:app --from=qr /app/.next/standalone /srv/qr
+COPY --chown=app:app --from=qr /app/.next/static /srv/qr/.next/static
+COPY --chown=app:app --from=media-api /app/dist /srv/media-api/dist
+COPY --chown=app:app --from=media-api /app/prisma /srv/media-api/prisma
+COPY --chown=app:app --from=media-api /app/node_modules /srv/media-api/node_modules
+COPY --chown=app:app --from=media-api /app/package.json /srv/media-api/package.json
+
+# Process manager, proxy and start-up script
+COPY infra/render/supervisord.conf /etc/supervisor/supervisord.conf
+COPY infra/render/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY infra/render/start.sh /usr/local/bin/start.sh
+RUN sed -i "s/\r$//" /usr/local/bin/start.sh && chmod +x /usr/local/bin/start.sh
+
+ENV NODE_ENV=production \
+    PYTHONUNBUFFERED=1 \
+    DATA_DIR=/data \
+    PORT=10000
+
+EXPOSE 10000
+CMD ["/usr/local/bin/start.sh"]

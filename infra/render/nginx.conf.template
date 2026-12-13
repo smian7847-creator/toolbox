@@ -1,0 +1,124 @@
+# nginx for the single-container Render deploy (infra/render). Same routes as
+# infra/nginx/default.conf, but every service runs on 127.0.0.1 in this container.
+# start.sh fills in ${PORT} with envsubst.
+
+# Render's edge proxy sits in front and terminates https. It appends the visitor's
+# address to X-Forwarded-For; take the last entry, which Render itself added.
+map $http_x_forwarded_for $client_ip {
+    default                 $remote_addr;
+    "~(?:^|,)\s*([^,\s]+)\s*$" $1;
+}
+
+map $http_x_forwarded_proto $forwarded_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
+upstream hub_app {
+    server 127.0.0.1:3000;
+}
+
+upstream docs_app {
+    server 127.0.0.1:3001;
+}
+
+upstream media_app {
+    server 127.0.0.1:3002;
+}
+
+upstream qr_app {
+    server 127.0.0.1:3003;
+}
+
+upstream docs_api {
+    server 127.0.0.1:8000;
+}
+
+upstream media_api {
+    server 127.0.0.1:4000;
+}
+
+server {
+    # Render tells the container which port to listen on.
+    listen ${PORT};
+    server_name _;
+
+    client_max_body_size 150M;
+    # Keep redirects relative so they work behind any host/port (e.g. :8080)
+    absolute_redirect off;
+
+    # Common proxy headers
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    # Overwrite (not append) so clients cannot spoof their IP for rate limiting.
+    # If a CDN such as Cloudflare sits in front, configure ngx_http_realip_module
+    # so $remote_addr is the visitor's IP rather than the CDN's.
+    proxy_set_header X-Forwarded-For $client_ip;
+    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+
+    # ── Server-to-server routes are never public ─────────────────────────────
+    location ~* ^/(media/)?api/(media/)?internal(/|$) {
+        return 404;
+    }
+
+    # ── Docs API (varolline-docs FastAPI) ────────────────────────────────────
+    location /api/v1/ {
+        proxy_pass http://docs_api;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+
+    location /api/docs/ {
+        rewrite ^/api/docs/(.*)$ /$1 break;
+        proxy_pass http://docs_api;
+        proxy_read_timeout 300s;
+    }
+
+    # ── Media API (universal-media-downloader Fastify + SSE) ─────────────────
+    location /api/media/ {
+        rewrite ^/api/media/(.*)$ /api/$1 break;
+        proxy_pass http://media_api;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 600s;
+    }
+
+    location /media/api/ {
+        rewrite ^/media/api/(.*)$ /api/$1 break;
+        proxy_pass http://media_api;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 600s;
+    }
+
+    location /api/ {
+        proxy_pass http://media_api;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 600s;
+    }
+
+    # ── Platform admin (hosted inside the docs app) ──────────────────────────
+    location = /admin {
+        return 302 /docs/admin/activity;
+    }
+
+    # ── Frontend Zones ───────────────────────────────────────────────────────
+    location /docs {
+        proxy_pass http://docs_app;
+    }
+
+    location /media {
+        proxy_pass http://media_app;
+    }
+
+    location /qr {
+        proxy_pass http://qr_app;
+    }
+
+    # ── Main Landing Hub ─────────────────────────────────────────────────────
+    location / {
+        proxy_pass http://hub_app;
+    }
+}
