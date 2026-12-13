@@ -43,7 +43,7 @@ export interface YtDlpInfo {
   }>;
 }
 
-import { resolveYtDlpBinary, youtubeExtractorArgs } from '../../lib/binary';
+import { resolveYtDlpBinary, youtubeExtractorArgs, proxyArgs } from '../../lib/binary';
 
 function isPlaylistUrl(url: string): boolean {
   return /[?&]list=|(?:playlist|album|sets)\//i.test(url);
@@ -81,6 +81,7 @@ export const downloadsService = {
       '--extractor-args', youtubeExtractorArgs(),
       '--no-check-certificates',
       '--geo-bypass',
+      ...proxyArgs(url),
     ];
 
     const downloadDir = process.env.DOWNLOAD_DIR || '/downloads';

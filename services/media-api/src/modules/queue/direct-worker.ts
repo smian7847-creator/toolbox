@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import { prisma } from '../../lib/prisma';
 import { emitJobUpdate } from '../../lib/event-bus';
 import { getStorage } from '../../lib/storage';
-import { resolveYtDlpBinary, resolveFfmpegBinary, resolveFfprobeBinary, youtubeExtractorArgs } from '../../lib/binary';
+import { resolveYtDlpBinary, resolveFfmpegBinary, resolveFfprobeBinary, youtubeExtractorArgs, proxyArgs } from '../../lib/binary';
 
 const DOWNLOAD_DIR = process.env.DOWNLOAD_DIR ?? path.join(process.cwd(), 'downloads');
 if (!fs.existsSync(DOWNLOAD_DIR)) fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
@@ -162,6 +162,7 @@ async function runJob(jobId: string, sourceUrl: string, qualityId: string, audio
     '--extractor-args', youtubeExtractorArgs(),
     '--no-check-certificates',
     '--geo-bypass',
+    ...proxyArgs(sourceUrl),
   ];
 
   // Auto-detect cookies if provided via Render Secret Files or Environment Variable
@@ -253,7 +254,9 @@ async function runJob(jobId: string, sourceUrl: string, qualityId: string, audio
   // Argument injection defense: separate options from the target URL
   args.push('--', sourceUrl);
 
-  console.log(`[direct-worker] yt-dlp args: ${args.join(' ')}`);
+  // Hide the proxy's user name and password from the logs.
+  const loggedArgs = args.map((a, i) => (args[i - 1] === '--proxy' ? a.replace(/\/\/[^@/]*@/, '//***@') : a));
+  console.log(`[direct-worker] yt-dlp args: ${loggedArgs.join(' ')}`);
 
   await new Promise<void>((resolve, reject) => {
     const binary = resolveYtDlpBinary();

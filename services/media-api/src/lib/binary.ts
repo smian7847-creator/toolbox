@@ -138,3 +138,25 @@ export function youtubeExtractorArgs(): string {
   const clients = (process.env.YT_PLAYER_CLIENTS || 'default,-tv,mweb').replace(/[^a-z0-9_,-]/gi, '');
   return `youtube:player_client=${clients};formats=missing_pot`;
 }
+
+/** YouTube, YouTube Music and youtu.be links. */
+function isYouTubeUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === 'youtu.be' || host === 'youtube.com' || host.endsWith('.youtube.com');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * yt-dlp's --proxy flag for this link. YouTube blocks data-centre servers by
+ * IP, so YouTube links can go out through YOUTUBE_PROXY (a residential proxy,
+ * such as http://user:pass@host:port or socks5://...); PROXY_URL, when set, is
+ * used for every other site. The PO-token helper is given the same proxy by
+ * the yt-dlp plugin, so the token matches the address YouTube sees.
+ */
+export function proxyArgs(url: string): string[] {
+  const proxy = (isYouTubeUrl(url) ? process.env.YOUTUBE_PROXY || process.env.PROXY_URL : process.env.PROXY_URL)?.trim();
+  return proxy ? ['--proxy', proxy] : [];
+}

@@ -68,6 +68,21 @@ Use a spare Google account, not your main one: the cookies give full access to i
 and YouTube may end the session if it sees heavy use. When downloads start failing
 with "Sign in to confirm you're not a bot", export fresh cookies and replace the file.
 
+### When YouTube still says "Sign in to confirm you're not a bot"
+
+YouTube blocks many data-centre addresses, Render's included, even with
+cookies and PO tokens (the image runs the bgutil PO-token helper for this).
+Then YouTube downloads need a **residential proxy**:
+
+- `YOUTUBE_PROXY`: proxy for YouTube links only, e.g.
+  `http://user:password@proxy-host:port` or `socks5://user:password@host:port`.
+- `PROXY_URL` (optional): proxy for every other site.
+- `YT_PLAYER_CLIENTS` (optional): YouTube clients yt-dlp tries, default
+  `default,-tv,mweb`.
+
+Add them under **Environment** and save; the service restarts. The proxy's
+user name and password are hidden in the logs.
+
 ## Logs and restarts
 
 All parts log to the service's **Logs** tab, each line tagged by the program.
