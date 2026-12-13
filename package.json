@@ -1,0 +1,18 @@
+{
+  "name": "omni-tools-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:hub": "npm --prefix apps/hub run dev",
+    "dev:docs": "npm --prefix apps/docs run dev -- -p 3001",
+    "dev:media": "npm --prefix apps/media run dev -- -p 3002",
+    "dev:qr": "npm --prefix apps/qr run dev -- -p 3003",
+    "build:hub": "npm --prefix apps/hub run build",
+    "build:docs": "npm --prefix apps/docs run build",
+    "build:media": "npm --prefix apps/media run build",
+    "build:qr": "npm --prefix apps/qr run build"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

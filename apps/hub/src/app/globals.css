@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --ink: 21 23 28;
+  --paper: 255 255 255;
+  --qr-mark: 13 90 72;
+  --focus: 31 70 180;
+  --docs-tint: 252 228 221;
+  --media-tint: 253 238 200;
+  --qr-tint: 209 231 223;
+}
+
+.dark {
+  color-scheme: dark;
+  --ink: 236 238 242;
+  --paper: 21 23 28;
+  --qr-mark: 31 148 118;
+  --focus: 143 176 255;
+  --docs-tint: 58 27 22;
+  --media-tint: 58 46 18;
+  --qr-tint: 17 48 40;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid rgb(var(--focus));
+    outline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

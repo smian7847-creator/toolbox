@@ -1,0 +1,195 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-heading: var(--font-sans);
+  --color-brand-accent: var(--primary);
+  --color-brand-accent-foreground: var(--primary-foreground);
+  --color-brand-success: var(--success);
+  --color-brand-warning: var(--warning);
+  --color-subtle: var(--subtle);
+  --color-link: var(--link);
+  --color-body: var(--body);
+  --color-soft: var(--soft);
+  --color-faint: var(--faint);
+  /* Always white: QR codes need a light background to scan, in either theme. */
+  --color-plate: #ffffff;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+}
+
+/*
+ * Follows the conventions of the established QR generators (Hovercode,
+ * QRFY, Uniqode): white page, slate text, one confident blue for actions,
+ * light slate panels and 8px corners.
+ */
+:root {
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #eff6ff;
+  --secondary-foreground: #1d4ed8;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --subtle: #f8fafc;
+  --accent: #eff6ff;
+  --accent-foreground: #1d4ed8;
+  --destructive: #dc2626;
+  --success: #16a34a;
+  --warning: #d97706;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #2563eb;
+  --link: #2563eb;
+  --body: #334155;
+  --soft: #475569;
+  --faint: #94a3b8;
+  --radius: 0.5rem;
+  color-scheme: light;
+}
+
+/*
+ * Dark theme: GitHub's Primer "dark" palette, a blue-gray dark designed as
+ * the counterpart of a light slate-and-blue interface. Buttons keep a deep
+ * blue so white text stays readable; links and selected states use a
+ * brighter blue that reads well on the dark background.
+ */
+.dark {
+  --background: #0d1117;
+  --foreground: #f0f6fc;
+  --card: #0d1117;
+  --card-foreground: #f0f6fc;
+  --popover: #151b23;
+  --popover-foreground: #f0f6fc;
+  --primary: #1f6feb;
+  --primary-foreground: #ffffff;
+  --secondary: #151b23;
+  --secondary-foreground: #4493f8;
+  --muted: #262c36;
+  --muted-foreground: #9198a1;
+  --subtle: #151b23;
+  --accent: #121d2f;
+  --accent-foreground: #4493f8;
+  --destructive: #f85149;
+  --success: #3fb950;
+  --warning: #d29922;
+  --border: #3d444d;
+  --input: #3d444d;
+  --ring: #4493f8;
+  --link: #4493f8;
+  --body: #d1d7e0;
+  --soft: #b7bdc8;
+  --faint: #656c76;
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+}
+
+@keyframes qr-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@utility qr-pop {
+  animation: qr-in 150ms ease-out both;
+}
+
+/* Long-form text: guides and legal pages. */
+@utility prose-plain {
+  color: var(--body);
+  & > * + * {
+    margin-top: 1rem;
+  }
+  & h2 {
+    margin-top: 2.5rem;
+    font-size: 1.375rem;
+    font-weight: 700;
+    color: var(--foreground);
+  }
+  & h3 {
+    margin-top: 1.75rem;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  & p,
+  & li {
+    line-height: 1.75;
+  }
+  & ul,
+  & ol {
+    padding-left: 1.25rem;
+  }
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & li + li {
+    margin-top: 0.4rem;
+  }
+  & a {
+    color: var(--link);
+    text-decoration: underline;
+  }
+  & strong {
+    color: var(--foreground);
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
