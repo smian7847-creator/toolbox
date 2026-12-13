@@ -6,8 +6,8 @@
 # Postgres and Redis come from Render (see render.yaml).
 #
 # PUBLIC_URL is the public https address of the site. Render passes service
-# environment variables in as build arguments, so set it before building:
-# canonical links and sitemaps are written into the pages at build time.
+# environment variables in as build arguments: canonical links and sitemaps are
+# written into the pages at build time. Left empty, the onrender.com address is used.
 
 ARG NODE_IMAGE=node:22-bookworm-slim
 
@@ -18,9 +18,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY apps/hub/package.json ./
 RUN npm install --no-audit --no-fund
 COPY apps/hub/ ./
-ARG PUBLIC_URL=http://localhost
-ENV NEXT_PUBLIC_SITE_URL=$PUBLIC_URL
-RUN npm run build
+# Public address as typed in Render, cleaned up: spaces, quotes and a trailing slash removed,
+# https:// added when missing, and the onrender.com address (or localhost) used when empty.
+ARG PUBLIC_URL=
+ARG RENDER_EXTERNAL_URL=
+RUN U="$(printf %s "${PUBLIC_URL:-$RENDER_EXTERNAL_URL}" | tr -d "[:space:]\"'")"; U="${U%/}"; if [ -z "$U" ]; then U=http://localhost; fi; case "$U" in http://*|https://*) ;; *) U="https://$U" ;; esac; echo "Public address: $U"; NEXT_PUBLIC_SITE_URL="$U" npm run build
 
 FROM ${NODE_IMAGE} AS docs
 WORKDIR /app
@@ -28,11 +30,13 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY apps/docs/package.json apps/docs/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY apps/docs/ ./
-ARG PUBLIC_URL=http://localhost
 # The API runs next to the front end inside the same container.
-ENV NEXT_PUBLIC_SITE_URL=$PUBLIC_URL \
-    BACKEND_PROXY_URL=http://127.0.0.1:8000
-RUN npm run build
+ENV BACKEND_PROXY_URL=http://127.0.0.1:8000
+# Public address as typed in Render, cleaned up: spaces, quotes and a trailing slash removed,
+# https:// added when missing, and the onrender.com address (or localhost) used when empty.
+ARG PUBLIC_URL=
+ARG RENDER_EXTERNAL_URL=
+RUN U="$(printf %s "${PUBLIC_URL:-$RENDER_EXTERNAL_URL}" | tr -d "[:space:]\"'")"; U="${U%/}"; if [ -z "$U" ]; then U=http://localhost; fi; case "$U" in http://*|https://*) ;; *) U="https://$U" ;; esac; echo "Public address: $U"; NEXT_PUBLIC_SITE_URL="$U" npm run build
 
 FROM ${NODE_IMAGE} AS media
 WORKDIR /app
@@ -40,11 +44,13 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY apps/media/package.json apps/media/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY apps/media/ ./
-ARG PUBLIC_URL=http://localhost
-ENV NEXT_PUBLIC_SITE_URL=$PUBLIC_URL \
-    NEXT_PUBLIC_API_URL=/media \
+ENV NEXT_PUBLIC_API_URL=/media \
     BACKEND_URL=http://127.0.0.1:4000
-RUN npm run build
+# Public address as typed in Render, cleaned up: spaces, quotes and a trailing slash removed,
+# https:// added when missing, and the onrender.com address (or localhost) used when empty.
+ARG PUBLIC_URL=
+ARG RENDER_EXTERNAL_URL=
+RUN U="$(printf %s "${PUBLIC_URL:-$RENDER_EXTERNAL_URL}" | tr -d "[:space:]\"'")"; U="${U%/}"; if [ -z "$U" ]; then U=http://localhost; fi; case "$U" in http://*|https://*) ;; *) U="https://$U" ;; esac; echo "Public address: $U"; NEXT_PUBLIC_SITE_URL="$U" npm run build
 
 FROM ${NODE_IMAGE} AS qr
 WORKDIR /app
@@ -52,9 +58,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY apps/qr/package.json apps/qr/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY apps/qr/ ./
-ARG PUBLIC_URL=http://localhost
-ENV NEXT_PUBLIC_APP_URL=$PUBLIC_URL/qr
-RUN npm run build
+# Public address as typed in Render, cleaned up: spaces, quotes and a trailing slash removed,
+# https:// added when missing, and the onrender.com address (or localhost) used when empty.
+ARG PUBLIC_URL=
+ARG RENDER_EXTERNAL_URL=
+RUN U="$(printf %s "${PUBLIC_URL:-$RENDER_EXTERNAL_URL}" | tr -d "[:space:]\"'")"; U="${U%/}"; if [ -z "$U" ]; then U=http://localhost; fi; case "$U" in http://*|https://*) ;; *) U="https://$U" ;; esac; echo "Public address: $U"; NEXT_PUBLIC_APP_URL="$U/qr" npm run build
 
 # ── Media API (Fastify + Prisma) ─────────────────────────────────────────────
 FROM ${NODE_IMAGE} AS media-api

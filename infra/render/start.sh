@@ -9,8 +9,12 @@ set -eu
 : "${JWT_SECRET:?JWT_SECRET is not set.}"
 
 # Public address: the one you set, otherwise the onrender.com address Render gives the service.
+# Cleaned up the same way as in Dockerfile.render: no spaces, quotes or trailing
+# slash, and https:// added when it was left out.
+PUBLIC_URL="$(printf %s "${PUBLIC_URL:-}" | tr -d "[:space:]\"'")"
 PUBLIC_URL="${PUBLIC_URL:-${RENDER_EXTERNAL_URL:-http://localhost:${PORT}}}"
 PUBLIC_URL="${PUBLIC_URL%/}"
+case "$PUBLIC_URL" in http://*|https://*) ;; *) PUBLIC_URL="https://$PUBLIC_URL" ;; esac
 export PUBLIC_URL
 export BACKEND_URL="$PUBLIC_URL"
 export FRONTEND_URL="$PUBLIC_URL/docs"
