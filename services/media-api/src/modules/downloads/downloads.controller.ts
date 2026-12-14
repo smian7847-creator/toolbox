@@ -114,6 +114,9 @@ export const downloadsController = {
         where: {
           OR: activeCondition,
           status: { in: ['queued', 'downloading', 'processing'] },
+          // A job untouched for 2 hours is stuck, not active (the download and
+          // the conversion each stop after 30 minutes), so it does not block.
+          updatedAt: { gt: new Date(Date.now() - 2 * 60 * 60 * 1000) },
         },
       });
 

@@ -481,7 +481,27 @@ async function processNext() {
   }
 }
 
+/**
+ * Jobs left "downloading" or "processing" by a restart or redeploy are never
+ * picked up again, and they would count against the visitor's limit of three
+ * active downloads for good. This worker is the only one, so any such job at
+ * start-up was interrupted: mark it failed so the visitor can try again.
+ */
+async function failInterruptedJobs() {
+  try {
+    const { count } = await prisma.downloadJob.updateMany({
+      where: { status: { in: ['downloading', 'processing'] } },
+      data: { status: 'failed', error: 'The server restarted during this download. Please try again.' },
+    });
+    if (count > 0) console.log(`[direct-worker] Marked ${count} interrupted job(s) as failed`);
+  } catch (e) {
+    console.error('[direct-worker] Could not clean up interrupted jobs:', (e as Error).message);
+  }
+}
+
 export function startDirectWorker(intervalMs = 3000) {
   console.log(`[direct-worker] Started — polling every ${intervalMs}ms, max ${MAX_ATTEMPTS} attempts per job`);
-  setInterval(() => { void processNext(); }, intervalMs);
+  void failInterruptedJobs().finally(() => {
+    setInterval(() => { void processNext(); }, intervalMs);
+  });
 }
