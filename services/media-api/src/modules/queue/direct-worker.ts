@@ -343,7 +343,16 @@ async function runJob(jobId: string, sourceUrl: string, qualityId: string, audio
       finalCodec = videoCodec;
       finalResolution = resolution;
 
-      if (videoCodec === 'vp9' || videoCodec === 'av1') {
+      // YouTube serves above 1080p only as VP9/AV1. Converting those to H.264 takes
+      // far too long on the server's single CPU, so they are delivered as they
+      // are (modern browsers, VLC and phones play them). Up to 1080p, H.264 is
+      // picked at download time, and the rare VP9/AV1-only video is converted.
+      // The shorter side, so an upright 1080×1920 short still counts as 1080p.
+      const [w, h] = (resolution ?? '').split('×').map(Number);
+      const shortSide = w && h ? Math.min(w, h) : 0;
+      if ((videoCodec === 'vp9' || videoCodec === 'av1') && shortSide > 1080) {
+        console.log(`[direct-worker] ${videoCodec.toUpperCase()} ${resolution} kept as is (no re-encode above 1080p)`);
+      } else if (videoCodec === 'vp9' || videoCodec === 'av1') {
         console.log(`[direct-worker] ${videoCodec.toUpperCase()} detected — re-encoding to h264 (${durationSeconds?.toFixed(0) ?? '?'}s)`);
         const stillExists = await prisma.downloadJob.findUnique({ where: { id: jobId } });
         if (stillExists) {
