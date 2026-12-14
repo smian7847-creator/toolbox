@@ -59,5 +59,14 @@ fi
 
 # Fill in the port nginx listens on, leaving nginx's own $variables alone.
 envsubst '${PORT}' < /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf
+mkdir -p /tmp/nginx
+chown app:app /tmp/nginx
 
-exec supervisord -c /etc/supervisor/supervisord.conf
+# The programs log to /dev/stdout, the container's log pipe, which belongs to
+# root; let the app user write to it too.
+chmod a+w /proc/self/fd/1 /proc/self/fd/2 2>/dev/null || true
+
+# Run supervisord, and so every program, as "app". Render does not let root
+# signal another user's processes, so a root supervisord could not stop them.
+exec setpriv --reuid=app --regid=app --init-groups \
+  env HOME=/home/app supervisord -c /etc/supervisor/supervisord.conf

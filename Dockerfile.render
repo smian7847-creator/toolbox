@@ -120,7 +120,7 @@ COPY --from=pot-server /src/server /opt/bgutil-pot
 WORKDIR /srv/docs-api
 COPY services/docs-api/requirements.txt ./
 RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt
-# Everything runs as this user, except nginx's master process and supervisord
+# Everything runs as this user; start.sh switches to it after setting up
 RUN useradd --system --create-home --home-dir /home/app app
 
 COPY --chown=app:app services/docs-api/ ./
@@ -144,6 +144,7 @@ COPY --chown=app:app --from=media-api /app/package.json /srv/media-api/package.j
 # Process manager, proxy and start-up script
 COPY infra/render/supervisord.conf /etc/supervisor/supervisord.conf
 COPY infra/render/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY infra/render/nginx-main.conf /etc/nginx/nginx-render.conf
 COPY infra/render/start.sh /usr/local/bin/start.sh
 RUN sed -i "s/\r$//" /usr/local/bin/start.sh && chmod +x /usr/local/bin/start.sh
 
